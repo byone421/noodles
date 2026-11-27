@@ -373,10 +373,10 @@ class _NewRecipePageState extends ConsumerState<NewRecipePage> {
                                 : '未分类';
                             return TextFormField(
                               key: ValueKey(selected),
-                              initialValue: selected,
+                              initialValue: selected == '未分类' ? '' : selected,
                               readOnly: true,
                               onTap: _chooseCategory,
-                              decoration: _decoration('菜谱分类', '未分类 · 点击选择')
+                              decoration: _decoration('菜谱分类', '点击选择分类')
                                   .copyWith(
                                     suffixIcon: const Icon(Icons.chevron_right),
                                   ),

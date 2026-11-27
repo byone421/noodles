@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../models/meal_draw.dart';
+import '../../../models/meal_plan.dart';
 import '../../../models/recipe.dart';
 import '../../../providers/recipe_providers.dart';
 
@@ -29,6 +30,8 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
   List<String> resultIds = [];
   int count = 2;
   bool hasDrawn = false;
+  bool showingPlans = false;
+  DateTime selectedDate = DateUtils.dateOnly(DateTime.now());
 
   void _resetResults() {
     resultIds = [];
@@ -53,11 +56,13 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                 label: const Text('重新加载'),
               ),
             ),
-            data: _content,
+            data: (all) => showingPlans ? _plannerContent(all) : _content(all),
           ),
         ),
         if (recipes.hasValue && !recipes.isLoading && !recipes.hasError)
-          _drawButton(recipes.requireValue),
+          showingPlans
+              ? _planButton(recipes.requireValue)
+              : _drawButton(recipes.requireValue),
       ],
     );
   }
@@ -119,7 +124,9 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
         ),
         const SizedBox(height: 6),
         const Text('从拿手菜里，找一点新鲜感。', style: TextStyle(color: AppColors.muted)),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
+        _modeSelector(),
+        const SizedBox(height: 16),
         if (all.isEmpty)
           _message(
             '先存下喜欢的味道',
@@ -280,6 +287,379 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
     );
   }
 
+  Widget _modeSelector() => SegmentedButton<bool>(
+    key: const ValueKey('fanfou-mode-selector'),
+    segments: const [
+      ButtonSegment(value: false, label: Text('今天吃什么')),
+      ButtonSegment(value: true, label: Text('未来安排')),
+    ],
+    selected: {showingPlans},
+    onSelectionChanged: (selection) => setState(() {
+      showingPlans = selection.single;
+    }),
+  );
+
+  Widget _plannerContent(List<Recipe> all) {
+    final monday = selectedDate.subtract(
+      Duration(days: selectedDate.weekday - DateTime.monday),
+    );
+    final sunday = monday.add(const Duration(days: 6));
+    final plans = ref.watch(mealPlansProvider(selectedDate));
+    final weekCounts = ref.watch(mealPlanCountsProvider(monday));
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      children: [
+        const Text(
+          '饭否',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '未来安排',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        const Text('把喜欢的菜，提前安排好。', style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 16),
+        _modeSelector(),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            IconButton(
+              tooltip: '上一周',
+              onPressed: () => setState(() {
+                selectedDate = selectedDate.subtract(const Duration(days: 7));
+              }),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: Text(
+                '${monday.month}月${monday.day}日 — ${sunday.month}月${sunday.day}日',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              tooltip: '下一周',
+              onPressed: () => setState(() {
+                selectedDate = selectedDate.add(const Duration(days: 7));
+              }),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            for (var offset = 0; offset < 7; offset++)
+              Expanded(
+                child: _dateButton(
+                  monday.add(Duration(days: offset)),
+                  hasPlans:
+                      weekCounts.valueOrNull?.containsKey(
+                        monday.add(Duration(days: offset)),
+                      ) ??
+                      false,
+                ),
+              ),
+          ],
+        ),
+        if (weekCounts.hasValue) ...[
+          const SizedBox(height: 8),
+          Text(
+            '本周已安排 ${weekCounts.requireValue.values.fold(0, (sum, count) => sum + count)} 道菜 · ${7 - weekCounts.requireValue.length} 天还空着',
+            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+        ],
+        const SizedBox(height: 20),
+        Text(
+          '${_weekday(selectedDate.weekday)} · ${selectedDate.month}月${selectedDate.day}日',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        plans.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, _) => _message(
+            '安排暂时没有加载出来',
+            '请重试一下。',
+            action: TextButton.icon(
+              onPressed: () => ref.invalidate(mealPlansProvider(selectedDate)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('重新加载'),
+            ),
+          ),
+          data: (entries) => all.isEmpty
+              ? _message(
+                  '先存下喜欢的味道',
+                  '录入菜谱后，就能安排到未来的餐桌。',
+                  action: FilledButton.icon(
+                    onPressed: widget.onAddRecipe,
+                    icon: const Icon(Icons.add),
+                    label: const Text('去录入菜谱'),
+                  ),
+                )
+              : Column(
+                  children: [
+                    _mealSection('lunch', '午餐', '12:00', entries, all),
+                    const SizedBox(height: 10),
+                    _mealSection('dinner', '晚餐', '18:30', entries, all),
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '这一天安排了 ${entries.length} 道菜',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dateButton(DateTime date, {required bool hasPlans}) {
+    final selected = DateUtils.isSameDay(date, selectedDate);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          foregroundColor: selected ? Colors.white : AppColors.text,
+          backgroundColor: selected ? AppColors.primary : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+        onPressed: () => setState(() => selectedDate = date),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_weekday(date.weekday), style: const TextStyle(fontSize: 10)),
+            const SizedBox(height: 3),
+            Text(
+              '${date.day}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            SizedBox(
+              height: 4,
+              child: hasPlans
+                  ? Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.accent : AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _weekday(int day) =>
+      const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][day - 1];
+
+  Widget _mealSection(
+    String mealType,
+    String title,
+    String time,
+    List<MealPlanEntry> entries,
+    List<Recipe> all,
+  ) {
+    final recipes = entries.where((entry) => entry.mealType == mealType);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                time,
+                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final entry in recipes)
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+                key: ValueKey('planned-$mealType-${entry.recipe.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.soft,
+                  foregroundColor: AppColors.primary,
+                  child: Text(
+                    entry.recipe.title.isEmpty
+                        ? '菜'
+                        : entry.recipe.title.characters.first,
+                  ),
+                ),
+                title: Text(
+                  entry.recipe.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(entry.recipe.category),
+                onTap: () => widget.onOpenRecipe(entry.recipe.id),
+                trailing: IconButton(
+                  tooltip: '移除${entry.recipe.title}',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () => _removePlan(mealType, entry.recipe.id),
+                ),
+              ),
+            ),
+          TextButton.icon(
+            key: ValueKey('add-plan-$mealType'),
+            onPressed: all.isEmpty ? null : () => _addPlan(all, mealType),
+            icon: const Icon(Icons.add),
+            label: const Text('添加一道菜'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addPlan(List<Recipe> all, String mealType) async {
+    final current = await ref.read(mealPlansProvider(selectedDate).future);
+    if (!mounted) return;
+    final used = current
+        .where((entry) => entry.mealType == mealType)
+        .map((entry) => entry.recipe.id)
+        .toSet();
+    final recipe = await showModalBottomSheet<Recipe>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .7,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  '选择${mealType == 'lunch' ? '午餐' : '晚餐'}菜谱',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: all.length,
+                  itemBuilder: (context, index) {
+                    final recipe = all[index];
+                    final alreadyAdded = used.contains(recipe.id);
+                    return ListTile(
+                      title: Text(recipe.title),
+                      subtitle: Text(recipe.category),
+                      trailing: alreadyAdded
+                          ? const Icon(Icons.check, color: AppColors.primary)
+                          : const Icon(Icons.add),
+                      enabled: !alreadyAdded,
+                      onTap: alreadyAdded
+                          ? null
+                          : () => Navigator.pop(context, recipe),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (recipe == null || !mounted) return;
+    try {
+      await (await ref.read(repositoryProvider.future))
+          .addMealPlan(selectedDate, mealType, recipe.id);
+      ref.invalidate(mealPlansProvider(selectedDate));
+      ref.invalidate(mealPlanCountsProvider);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('添加失败，请重试')));
+      }
+    }
+  }
+
+  Future<void> _removePlan(String mealType, String recipeId) async {
+    try {
+      await (await ref.read(repositoryProvider.future))
+          .removeMealPlan(selectedDate, mealType, recipeId);
+      ref.invalidate(mealPlansProvider(selectedDate));
+      ref.invalidate(mealPlanCountsProvider);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('移除失败，请重试')));
+      }
+    }
+  }
+
+  Widget _planButton(List<Recipe> all) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+    child: SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        key: const ValueKey('add-future-meal'),
+        onPressed: all.isEmpty ? null : () => _chooseMealType(all),
+        icon: const Icon(Icons.add),
+        label: const Text('给这一天安排菜谱'),
+      ),
+    ),
+  );
+
+  Future<void> _chooseMealType(List<Recipe> all) async {
+    final mealType = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('午餐'),
+              subtitle: const Text('12:00'),
+              onTap: () => Navigator.pop(context, 'lunch'),
+            ),
+            ListTile(
+              title: const Text('晚餐'),
+              subtitle: const Text('18:30'),
+              onTap: () => Navigator.pop(context, 'dinner'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mealType != null && mounted) await _addPlan(all, mealType);
+  }
+
   Widget _heading(String title, String detail) => Row(
     children: [
       Expanded(
@@ -411,6 +791,12 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                       ? initial
                       : Image.file(
                           File(recipe.coverImagePath!),
+                          cacheWidth:
+                              (64 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
+                          cacheHeight:
+                              (64 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => initial,
                         ),

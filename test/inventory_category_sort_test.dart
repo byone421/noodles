@@ -26,7 +26,7 @@ class CategoryRepository implements InventoryRepository {
 }
 
 void main() {
-  testWidgets('saving category order immediately reorders the settings list', (
+  testWidgets('saving category settings persists and immediately reorders the list', (
     tester,
   ) async {
     final repository = CategoryRepository();
@@ -51,10 +51,12 @@ void main() {
     await tester.tap(find.text('编辑分类'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, '排序'), '10');
+    await tester.tap(find.text('展示到首页'));
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     expect(repository.categories.first.sortOrder, 10);
+    expect(repository.categories.first.showOnHome, isTrue);
     expect(find.text('排序 10'), findsOneWidget);
     expect(find.text('0 件'), findsNWidgets(2));
     expectOrder('日用品', '食品');

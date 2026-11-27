@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/recipe.dart';
+import '../../models/meal_plan.dart';
 import 'accounting_repository.dart';
 import 'inventory_repository.dart';
 
@@ -16,7 +17,7 @@ class RecipeRepository {
     final dir = await getApplicationDocumentsDirectory();
     final database = await openDatabase(
       p.join(dir.path, 'food_log.db'),
-      version: 9,
+      version: 12,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await InventoryRepository.createTables(db);
@@ -47,6 +48,17 @@ class RecipeRepository {
             'ALTER TABLE account_entries ADD COLUMN payment_method TEXT',
           );
         }
+        if (oldVersion >= 3 && oldVersion < 10) {
+          await db.execute(
+            'ALTER TABLE recipe_categories ADD COLUMN show_on_home INTEGER NOT NULL DEFAULT 0',
+          );
+        }
+        if (oldVersion >= 2 && oldVersion < 11) {
+          await db.execute(
+            'ALTER TABLE inventory_categories ADD COLUMN show_on_home INTEGER NOT NULL DEFAULT 0',
+          );
+        }
+        if (oldVersion < 12) await _createMealPlans(db);
       },
       onCreate: (db, _) async {
         await db.execute(
@@ -67,6 +79,7 @@ class RecipeRepository {
         await InventoryRepository.createTables(db);
         await AccountingRepository.createTables(db);
         await _createRecipeCategories(db);
+        await _createMealPlans(db);
       },
     );
     return RecipeRepository(database);
@@ -74,7 +87,7 @@ class RecipeRepository {
 
   static Future<void> _createRecipeCategories(DatabaseExecutor db) async {
     await db.execute(
-      'CREATE TABLE recipe_categories (name TEXT PRIMARY KEY COLLATE NOCASE NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0)',
+      'CREATE TABLE recipe_categories (name TEXT PRIMARY KEY COLLATE NOCASE NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, show_on_home INTEGER NOT NULL DEFAULT 0)',
     );
     for (final name in ['家常菜', '快手菜', '面食', '汤羹', '烘焙']) {
       await db.insert('recipe_categories', {'name': name});
@@ -90,6 +103,71 @@ class RecipeRepository {
     );
   }
 
+  static Future<void> _createMealPlans(DatabaseExecutor db) async {
+    await db.execute(
+      'CREATE TABLE planned_meals (plan_date TEXT NOT NULL, meal_type TEXT NOT NULL CHECK(meal_type IN (\'lunch\', \'dinner\')), recipe_id TEXT NOT NULL, PRIMARY KEY(plan_date, meal_type, recipe_id), FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE)',
+    );
+  }
+
+  Future<List<MealPlanEntry>> listMealPlans(DateTime date) async {
+    final planDate = _mealPlanDate(date);
+    final rows = await db.rawQuery(
+      'SELECT planned_meals.meal_type, recipes.* FROM planned_meals JOIN recipes ON recipes.id = planned_meals.recipe_id WHERE planned_meals.plan_date = ? ORDER BY planned_meals.meal_type, planned_meals.rowid',
+      [planDate],
+    );
+    return rows
+        .map(
+          (row) => MealPlanEntry(
+            mealType: row['meal_type']! as String,
+            recipe: Recipe.fromMap(row),
+          ),
+        )
+        .toList();
+  }
+
+  Future<Map<DateTime, int>> mealPlanCountsForWeek(DateTime firstDay) async {
+    final start = DateTime(firstDay.year, firstDay.month, firstDay.day);
+    final end = start.add(const Duration(days: 6));
+    final rows = await db.rawQuery(
+      'SELECT plan_date, COUNT(*) AS plan_count FROM planned_meals WHERE plan_date BETWEEN ? AND ? GROUP BY plan_date',
+      [_mealPlanDate(start), _mealPlanDate(end)],
+    );
+    return {
+      for (final row in rows)
+        DateTime.parse(row['plan_date']! as String): row['plan_count']! as int,
+    };
+  }
+
+  Future<void> addMealPlan(
+    DateTime date,
+    String mealType,
+    String recipeId,
+  ) async {
+    if (mealType != 'lunch' && mealType != 'dinner') {
+      throw ArgumentError.value(mealType, 'mealType');
+    }
+    await db.insert('planned_meals', {
+      'plan_date': _mealPlanDate(date),
+      'meal_type': mealType,
+      'recipe_id': recipeId,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> removeMealPlan(
+    DateTime date,
+    String mealType,
+    String recipeId,
+  ) => db.delete(
+    'planned_meals',
+    where: 'plan_date = ? AND meal_type = ? AND recipe_id = ?',
+    whereArgs: [_mealPlanDate(date), mealType, recipeId],
+  );
+
+  String _mealPlanDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
   Future<Map<String, int>> listRecipeCategoryOrders() async => {
     for (final row in await db.query(
       'recipe_categories',
@@ -101,14 +179,21 @@ class RecipeRepository {
   Future<List<String>> listRecipeCategories() async =>
       (await listRecipeCategoryOrders()).keys.toList();
 
+  Future<Map<String, bool>> listRecipeCategoryHomeDisplay() async => {
+    for (final row in await db.query('recipe_categories'))
+      row['name'] as String: (row['show_on_home'] as int? ?? 0) == 1,
+  };
+
   Future<void> saveRecipeCategory(
     String name, {
     String? previous,
     int? sortOrder,
+    bool showOnHome = false,
   }) async {
     final value = name.trim();
-    if (value.isEmpty || value == '未分类')
+    if (value.isEmpty || value == '未分类') {
       throw ArgumentError('请输入分类名称，“未分类”为保留名称');
+    }
     if (sortOrder != null && (sortOrder < 0 || sortOrder > 999999999)) {
       throw ArgumentError('排序须为 0–999999999 的整数');
     }
@@ -123,11 +208,16 @@ class RecipeRepository {
         await tx.insert('recipe_categories', {
           'name': value,
           'sort_order': sortOrder ?? 0,
+          'show_on_home': showOnHome ? 1 : 0,
         });
       } else {
         await tx.update(
           'recipe_categories',
-          {'name': value, if (sortOrder != null) 'sort_order': sortOrder},
+          {
+            'name': value,
+            ...?(sortOrder == null ? null : {'sort_order': sortOrder}),
+            'show_on_home': showOnHome ? 1 : 0,
+          },
           where: 'name = ?',
           whereArgs: [previous],
         );

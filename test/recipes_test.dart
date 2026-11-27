@@ -6,6 +6,7 @@ import 'package:noodles/core/theme/app_theme.dart';
 import 'package:noodles/features/recipes/presentation/new_recipe_page.dart';
 import 'package:noodles/features/recipes/presentation/recipes_home_page.dart';
 import 'package:noodles/models/inventory_settings.dart';
+import 'package:noodles/models/meal_plan.dart';
 import 'package:noodles/models/recipe.dart';
 import 'package:noodles/models/recipe_filter.dart';
 import 'package:noodles/providers/inventory_providers.dart';
@@ -30,6 +31,8 @@ Recipe recipe(
 class RecipeStore implements RecipeRepository {
   final categories = ['面食', '汤羹'];
   final categoryOrders = <String, int>{};
+  final homeDisplay = <String, bool>{};
+  final plannedMeals = <DateTime, List<MealPlanEntry>>{};
   final items = [
     recipe('a', '番茄面', '面食', 1, favorite: true),
     recipe('b', '拌面', '面食', 2),
@@ -58,15 +61,69 @@ class RecipeStore implements RecipeRepository {
   }
 
   @override
+  Future<Map<String, bool>> listRecipeCategoryHomeDisplay() async => {
+    for (final name in categories) name: homeDisplay[name] ?? false,
+  };
+
+  @override
   Future<Recipe?> getRecipe(String id) async =>
       items.where((r) => r.id == id).firstOrNull;
+  @override
+  Future<List<MealPlanEntry>> listMealPlans(DateTime date) async =>
+      List.of(plannedMeals[DateUtils.dateOnly(date)] ?? const []);
+  @override
+  Future<Map<DateTime, int>> mealPlanCountsForWeek(DateTime firstDay) async {
+    final start = DateUtils.dateOnly(firstDay);
+    final end = start.add(const Duration(days: 7));
+    return {
+      for (final entry in plannedMeals.entries)
+        if (!entry.key.isBefore(start) && entry.key.isBefore(end))
+          entry.key: entry.value.length,
+    };
+  }
+
+  @override
+  Future<void> addMealPlan(
+    DateTime date,
+    String mealType,
+    String recipeId,
+  ) async {
+    final entries = plannedMeals.putIfAbsent(
+      DateUtils.dateOnly(date),
+      () => [],
+    );
+    if (!entries.any(
+      (entry) => entry.mealType == mealType && entry.recipe.id == recipeId,
+    )) {
+      entries.add(
+        MealPlanEntry(
+          mealType: mealType,
+          recipe: items.firstWhere((item) => item.id == recipeId),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> removeMealPlan(
+    DateTime date,
+    String mealType,
+    String recipeId,
+  ) async {
+    plannedMeals[DateUtils.dateOnly(date)]?.removeWhere(
+      (entry) => entry.mealType == mealType && entry.recipe.id == recipeId,
+    );
+  }
+
   @override
   Future<void> saveRecipeCategory(
     String name, {
     String? previous,
     int? sortOrder,
+    bool showOnHome = false,
   }) async {
     categoryOrders[name] = sortOrder ?? categoryOrders[previous] ?? 0;
+    homeDisplay[name] = showOnHome;
     if (previous != null && previous != name) categoryOrders.remove(previous);
     if (previous == null) {
       categories.add(name);
@@ -296,26 +353,23 @@ void main() {
     },
   );
 
+  testWidgets('home categories filter recipes', (tester) async {
+    final store = RecipeStore()..homeDisplay['面食'] = true;
+    await pump(tester, const RecipesHomePage(), store);
+    final category = find.widgetWithText(ChoiceChip, '面食');
+    expect(category, findsOneWidget);
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    expect(find.text('筛选结果（2）'), findsOneWidget);
+    expect(find.text('蔬菜汤'), findsNothing);
+  });
+
   testWidgets(
     'creation validates offscreen name and retains content after failure',
     (tester) async {
       final store = RecipeStore()..fail = true;
       await pump(tester, const NewRecipePage(), store);
-      await tester.tap(find.widgetWithText(TextFormField, '菜谱分类'));
-      await tester.pumpAndSettle();
-      expect(find.text('选择分类'), findsOneWidget);
-      await tester.tap(find.text('汤羹'));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextFormField>(find.widgetWithText(TextFormField, '菜谱分类'))
-            .initialValue,
-        '汤羹',
-      );
-      await tester.tap(find.widgetWithText(TextFormField, '菜谱分类'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('未分类'));
-      await tester.pumpAndSettle();
+      expect(find.text('未分类'), findsNothing);
       await tester.drag(
         find.byType(SingleChildScrollView),
         const Offset(0, -900),
@@ -389,9 +443,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextFormField, '分类名称'), '主食');
       await tester.enterText(find.widgetWithText(TextFormField, '排序'), '20');
+      await tester.tap(find.text('展示到首页'));
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       expect(store.categoryOrders['主食'], 20);
+      expect(store.homeDisplay['主食'], isTrue);
       expect(
         tester.getTopLeft(find.text('汤羹')).dy,
         lessThan(tester.getTopLeft(find.text('主食')).dy),

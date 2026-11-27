@@ -130,9 +130,10 @@ void main() {
   });
 
   test('merges category names and remaps conflicting child IDs without overwriting', () async {
+    data.tables['recipe_categories']!.single['show_on_home'] = 1;
     db.tables.addAll({
       'recipe_categories': [
-        {'name': '面食', 'sort_order': 99},
+        {'name': '面食', 'sort_order': 99, 'show_on_home': 0},
       ],
       'recipes': [
         {'id': 'local', 'title': '保留'},
@@ -146,6 +147,7 @@ void main() {
     });
     await RecipeImportService(db).importData(data);
     expect(db.tables['recipe_categories']!.single['sort_order'], 8);
+    expect(db.tables['recipe_categories']!.single['show_on_home'], 1);
     expect(db.tables['recipes']!.first['title'], '保留');
     final imported = db.tables['recipe_versions']!.singleWhere(
       (row) => row['recipe_id'] == 'r1' && row['version_number'] == 1,

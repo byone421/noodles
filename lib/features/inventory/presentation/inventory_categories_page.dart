@@ -88,9 +88,8 @@ class _InventoryCategoriesPageState
           data: (categories) {
             final filtered = categories
                 .where(
-                  (c) => c.name.toLowerCase().contains(
-                    query.trim().toLowerCase(),
-                  ),
+                  (c) =>
+                      c.name.toLowerCase().contains(query.trim().toLowerCase()),
                 )
                 .toList();
             return ListView(
@@ -209,6 +208,7 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
   );
   String? error;
   bool saving = false;
+  late bool showOnHome = widget.category?.showOnHome ?? false;
   @override
   void dispose() {
     name.dispose();
@@ -229,6 +229,7 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
           name: name.text,
           description: widget.category?.description ?? '',
           sortOrder: int.tryParse(order.text) ?? 0,
+          showOnHome: showOnHome,
         ),
       );
       if (!mounted) return;
@@ -264,6 +265,14 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
                 decoration: const InputDecoration(labelText: '分类名称'),
                 validator: (v) =>
                     v == null || v.trim().isEmpty ? '请输入分类名称' : null,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('展示到首页'),
+                value: showOnHome,
+                onChanged: saving
+                    ? null
+                    : (value) => setState(() => showOnHome = value),
               ),
               const SizedBox(height: 12),
               TextFormField(

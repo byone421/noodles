@@ -49,18 +49,6 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
     }
   }
 
-  Future<void> _chooseCategory() async {
-    final category = await Navigator.push<AccountCategory>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const AccountCategoriesPage(selectMode: true),
-      ),
-    );
-    if (category != null && mounted) {
-      setState(() => selectedCategory = category);
-    }
-  }
-
   Future<void> _openEntry([AccountEntry? entry]) async {
     final saved = await Navigator.push<bool>(
       context,
@@ -72,8 +60,26 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
   Future<void> _deleteEntry(AccountEntry entry) async {
     final id = entry.id;
     if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除这条记录？'),
+        content: const Text('删除后不会计入统计。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     await (await ref.read(accountingRepositoryProvider.future)).deleteEntry(id);
-    ref.invalidate(accountEntriesProvider(range));
+    if (mounted) ref.invalidate(accountEntriesProvider(range));
   }
 
   @override
@@ -91,6 +97,17 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
         data: (allEntries) {
           final category = selectedCategory;
           final payment = selectedPaymentMethod;
+          final expenseCategories =
+              ref
+                  .watch(accountCategoriesProvider(AccountType.expense))
+                  .valueOrNull ??
+              const <AccountCategory>[];
+          final incomeCategories =
+              ref
+                  .watch(accountCategoriesProvider(AccountType.income))
+                  .valueOrNull ??
+              const <AccountCategory>[];
+          final categories = [...expenseCategories, ...incomeCategories];
           final entries = allEntries
               .where(
                 (entry) =>
@@ -108,6 +125,15 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
               .toList();
           int total(List<AccountEntry> values) =>
               values.fold<int>(0, (sum, item) => sum + item.amountCents);
+          final expenseTotal = total(expense);
+          final incomeTotal = total(income);
+          final rangeDays =
+              DateTime.utc(end.year, end.month, end.day)
+                  .difference(DateTime.utc(start.year, start.month, start.day))
+                  .inDays +
+              1;
+          final averageDailyExpense = (expenseTotal / rangeDays).round();
+          final balance = incomeTotal - expenseTotal;
           final grouped = <String, int>{};
           for (final entry in entries) {
             final key = '${entry.type.name}:${entry.category}';
@@ -136,49 +162,93 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _chooseRange,
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: Text('${_date(start)}  至  ${_date(end)}'),
-                      style: OutlinedButton.styleFrom(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _chooseRange,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.calendar_month_outlined),
+                          suffixIcon: Icon(Icons.arrow_drop_down),
                         ),
-                        side: const BorderSide(color: AppColors.border),
+                        child: Text('${_date(start)}  至  ${_date(end)}'),
                       ),
                     ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _chooseCategory,
-                          icon: const Icon(Icons.category_outlined),
-                          label: const Text('分类'),
-                        ),
-                        MenuAnchor(
-                          menuChildren: [
-                            for (final method in _paymentMethods)
-                              MenuItemButton(
-                                onPressed: () => setState(
-                                  () => selectedPaymentMethod = method,
-                                ),
-                                trailingIcon: payment == method
-                                    ? const Icon(Icons.check)
-                                    : null,
-                                child: Text(method),
-                              ),
-                          ],
-                          builder: (_, controller, _) => OutlinedButton.icon(
-                            onPressed: () => controller.isOpen
-                                ? controller.close()
-                                : controller.open(),
-                            icon: const Icon(Icons.payments_outlined),
-                            label: const Text('支付方式'),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '分类',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        key: const ValueKey('account-category-filters'),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('全部分类'),
+                            selected: category == null,
+                            onSelected: (_) =>
+                                setState(() => selectedCategory = null),
                           ),
-                        ),
-                      ],
+                          for (final item in categories)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  '${item.type == AccountType.expense ? '支出' : '收入'} · ${item.name}',
+                                ),
+                                selected:
+                                    category?.type == item.type &&
+                                    category?.id == item.id,
+                                onSelected: (selected) => setState(
+                                  () =>
+                                      selectedCategory = selected ? item : null,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '支付方式',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        key: const ValueKey('account-payment-filters'),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('全部方式'),
+                            selected: payment == null,
+                            onSelected: (_) =>
+                                setState(() => selectedPaymentMethod = null),
+                          ),
+                          for (final method in _paymentMethods)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text(method),
+                                selected: payment == method,
+                                onSelected: (selected) => setState(
+                                  () => selectedPaymentMethod = selected
+                                      ? method
+                                      : null,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     ActiveFilterBar(
@@ -209,7 +279,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                         Expanded(
                           child: _totalCard(
                             '总支出',
-                            total(expense),
+                            expenseTotal,
                             const Color(0xFF4F9475),
                           ),
                         ),
@@ -217,8 +287,28 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                         Expanded(
                           child: _totalCard(
                             '总收入',
-                            total(income),
+                            incomeTotal,
                             const Color(0xFFB9565C),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _totalCard(
+                            '结余',
+                            balance,
+                            const Color(0xFF5369A5),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _totalCard(
+                            '日均支出',
+                            averageDailyExpense,
+                            const Color(0xFF4F9475),
                           ),
                         ),
                       ],
@@ -272,7 +362,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            TextButton.icon(
+                            FilledButton.icon(
                               onPressed: _openEntry,
                               icon: const Icon(Icons.add),
                               label: const Text('记下第一笔'),
@@ -309,7 +399,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            '¥${_money(cents)}',
+            '${cents < 0 ? '-¥' : '¥'}${_money(cents.abs())}',
             maxLines: 1,
             style: TextStyle(
               fontSize: 22,
@@ -402,102 +492,83 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
   Widget _entryTile(AccountEntry entry) {
     final isExpense = entry.type == AccountType.expense;
     final color = isExpense ? const Color(0xFF4F9475) : const Color(0xFFB9565C);
-    return Dismissible(
+    return Container(
       key: ValueKey(entry.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('删除这条记录？'),
-          content: const Text('删除后不会计入统计。'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('删除'),
-            ),
-          ],
-        ),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
       ),
-      onDismissed: (_) => _deleteEntry(entry),
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.only(right: 18),
-        alignment: Alignment.centerRight,
-        color: const Color(0xFFB9565C),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
-      ),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: InkWell(
-          onTap: () => _openEntry(entry),
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isExpense ? Icons.north_east : Icons.south_west,
-                    color: color,
-                    size: 19,
-                  ),
+      child: InkWell(
+        onTap: () => _openEntry(entry),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.category,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                child: Icon(
+                  isExpense ? Icons.north_east : Icons.south_west,
+                  color: color,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.category,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      [
+                            _date(entry.date),
+                            entry.note,
+                            if (entry.categoryId != null) entry.category,
+                            ?entry.paymentMethod,
+                          ]
+                          .map((part) => part.trim())
+                          .where((part) => part.isNotEmpty)
+                          .join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
                       ),
-                      Text(
-                        [
-                              _date(entry.date),
-                              entry.note,
-                              if (entry.categoryId != null) entry.category,
-                              ?entry.paymentMethod,
-                            ]
-                            .map((part) => part.trim())
-                            .where((part) => part.isNotEmpty)
-                            .join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Text(
-                  '${isExpense ? '-' : '+'}¥${_money(entry.amountCents)}',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: color),
-                ),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: AppColors.muted,
-                ),
-              ],
-            ),
+              ),
+              Text(
+                '${isExpense ? '-' : '+'}¥${_money(entry.amountCents)}',
+                style: TextStyle(fontWeight: FontWeight.w800, color: color),
+              ),
+              PopupMenuButton<String>(
+                tooltip: '账单操作',
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  if (value == 'delete') {
+                    _deleteEntry(entry);
+                  } else {
+                    _openEntry(entry);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('编辑记录')),
+                  PopupMenuItem(value: 'delete', child: Text('删除记录')),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -691,7 +762,7 @@ class _AccountEntryPageState extends ConsumerState<AccountEntryPage> {
                     Expanded(
                       child: Text(
                         categoryName ?? selectedCategory?.name ?? '请选择分类',
-                        style: TextStyle(
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color:
                               categoryName == null && selectedCategory == null
                               ? AppColors.muted

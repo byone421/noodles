@@ -5,6 +5,9 @@ import '../../../models/account_entry.dart';
 import '../../../models/inventory_settings.dart';
 import '../../accounting/presentation/account_categories_page.dart';
 import '../../inventory/presentation/inventory_categories_page.dart';
+import 'data_transfer_page.dart';
+import 'backup_restore_page.dart';
+import 'about_page.dart';
 import 'expiry_days_page.dart';
 import 'recipe_categories_page.dart';
 
@@ -131,6 +134,126 @@ class ProfilePage extends StatelessWidget {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ExpiryDaysPage()),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.download_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('导入菜谱数据'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const DataTransferPage(importing: true, recipes: true),
+                  ),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.upload_file_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('导出菜谱数据'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const DataTransferPage(importing: false, recipes: true),
+                  ),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.download_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('导入万物数据'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DataTransferPage(importing: true),
+                  ),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.upload_file_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('导出万物数据'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DataTransferPage(importing: false),
+                  ),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.settings_backup_restore,
+                  color: AppColors.primary,
+                ),
+                title: const Text('备份与恢复'),
+                subtitle: const Text('备份菜谱、万物、记账和图片到 SD 卡'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BackupRestorePage()),
+                ),
+              ),
+              const Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 16,
+                color: AppColors.border,
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.info_outline,
+                  color: AppColors.primary,
+                ),
+                title: const Text('关于一碗面'),
+                subtitle: const Text('应用介绍、开源地址和版本列表'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AboutPage()),
                 ),
               ),
             ],

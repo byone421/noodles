@@ -57,6 +57,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
     ref.invalidate(recipesProvider);
     ref.invalidate(versionsProvider(id));
     ref.invalidate(statsProvider);
+    ref.invalidate(mealPlansProvider);
+    ref.invalidate(mealPlanCountsProvider);
   }
 
   Future<void> _editRecipe(Recipe recipe) async {
@@ -66,6 +68,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
     );
     if (saved != null && mounted) {
       ref.invalidate(recipesProvider);
+      ref.invalidate(mealPlansProvider);
+      ref.invalidate(mealPlanCountsProvider);
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('菜谱已更新')));
     }
@@ -111,6 +115,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
       if (!mounted) return;
       ref.invalidate(recipesProvider);
       ref.invalidate(statsProvider);
+      ref.invalidate(mealPlansProvider);
+      ref.invalidate(mealPlanCountsProvider);
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('菜谱已删除')));
     } catch (_) {
@@ -272,6 +278,9 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
       ...all.map((recipe) => recipe.category),
       '未分类',
     };
+    final homeCategories =
+        ref.watch(recipeCategoryHomeDisplayProvider).valueOrNull ??
+        const <String, bool>{};
     final category = categories.contains(selectedCategory)
         ? selectedCategory
         : null;
@@ -325,6 +334,35 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                     ),
             ),
           ),
+          if (homeCategories.values.any((show) => show)) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final entry in [
+                    const MapEntry('全部', null),
+                    for (final name in categories.where(
+                      (name) => homeCategories[name] == true,
+                    ))
+                      MapEntry(name, name),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.key),
+                        selected: entry.value == null
+                            ? category == null
+                            : category == entry.value,
+                        onSelected: (_) =>
+                            setState(() => selectedCategory = entry.value),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           ActiveFilterBar(
             filters: [

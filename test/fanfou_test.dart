@@ -102,6 +102,64 @@ void main() {
     },
   );
 
+  testWidgets('future meal plans can be added, viewed, and removed', (
+    tester,
+  ) async {
+    final store = DetailStore();
+    await openPage(tester, const RecipesHomePage(), store);
+    await tester.tap(find.text('饭否'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('fanfou-mode-selector')),
+        matching: find.text('未来安排'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('add-plan-lunch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('番茄面').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planned-lunch-a')), findsOneWidget);
+    expect(find.text('本周已安排 1 道菜 · 6 天还空着'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('下一周'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planned-lunch-a')), findsNothing);
+    await tester.tap(find.byTooltip('上一周'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planned-lunch-a')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('移除番茄面'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planned-lunch-a')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('future plans fit a narrow screen with larger text', (
+    tester,
+  ) async {
+    await openPage(
+      tester,
+      const RecipesHomePage(),
+      DetailStore(),
+      size: const Size(320, 740),
+      textScale: 1.3,
+    );
+    await tester.tap(find.text('饭否'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('fanfou-mode-selector')),
+        matching: find.text('未来安排'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('下一周'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'multi-category draw fills only available recipes and all locks disable redraw',
     (tester) async {
@@ -113,6 +171,8 @@ void main() {
       await tester.tap(find.text('面食'));
       await tester.tap(find.text('汤羹'));
       await tester.tap(find.text('完成选择'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('多一道'));
       await tester.tap(find.byTooltip('多一道'));
       await tester.tap(find.byTooltip('多一道'));
       await tester.pumpAndSettle();
@@ -205,8 +265,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '分类99');
       await tester.pumpAndSettle();
-      expect(find.text('分类99'), findsOneWidget);
-      await tester.tap(find.text('分类99'));
+      final matchingCategory = find.descendant(
+        of: find.byType(CheckboxListTile),
+        matching: find.text('分类99'),
+      );
+      expect(matchingCategory, findsOneWidget);
+      await tester.tap(matchingCategory);
       await tester.tap(find.text('完成选择'));
       await tester.pumpAndSettle();
       expect(find.text('已选 1 个分类'), findsOneWidget);

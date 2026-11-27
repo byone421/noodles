@@ -17,10 +17,30 @@ class RecipeCategoriesPage extends ConsumerStatefulWidget {
 class _RecipeCategoriesPageState extends ConsumerState<RecipeCategoriesPage> {
   String query = '';
 
-  Future<void> _edit({String? previous, int sortOrder = 0}) => showDialog<void>(
-    context: context,
-    builder: (_) => _CategoryEditor(previous: previous, sortOrder: sortOrder),
-  );
+  Future<void> _edit({
+    String? previous,
+    int sortOrder = 0,
+    bool showOnHome = false,
+  }) async {
+    if (previous != null) {
+      try {
+        showOnHome =
+            (await ref.read(
+              recipeCategoryHomeDisplayProvider.future,
+            ))[previous] ??
+            showOnHome;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _CategoryEditor(
+        previous: previous,
+        sortOrder: sortOrder,
+        showOnHome: showOnHome,
+      ),
+    );
+  }
 
   Future<void> _delete(String name) async {
     final confirmed = await showDialog<bool>(
@@ -46,6 +66,7 @@ class _RecipeCategoriesPageState extends ConsumerState<RecipeCategoriesPage> {
           .deleteRecipeCategory(name);
       if (!mounted) return;
       ref.invalidate(recipeCategoryOrdersProvider);
+      ref.invalidate(recipeCategoryHomeDisplayProvider);
       ref.invalidate(recipesProvider);
       ref.invalidate(recipeProvider);
     } catch (_) {
@@ -86,6 +107,9 @@ class _RecipeCategoriesPageState extends ConsumerState<RecipeCategoriesPage> {
             ),
           ),
           data: (categories) {
+            final homeDisplay =
+                ref.watch(recipeCategoryHomeDisplayProvider).valueOrNull ??
+                const <String, bool>{};
             final recipes = ref.watch(recipesProvider).valueOrNull;
             final filtered = categories.keys
                 .where(
@@ -177,6 +201,7 @@ class _RecipeCategoriesPageState extends ConsumerState<RecipeCategoriesPage> {
                                 ? _edit(
                                     previous: name,
                                     sortOrder: categories[name]!,
+                                    showOnHome: homeDisplay[name] ?? false,
                                   )
                                 : _delete(name),
                             itemBuilder: (_) => const [
@@ -199,9 +224,14 @@ class _RecipeCategoriesPageState extends ConsumerState<RecipeCategoriesPage> {
 }
 
 class _CategoryEditor extends ConsumerStatefulWidget {
-  const _CategoryEditor({this.previous, this.sortOrder = 0});
+  const _CategoryEditor({
+    this.previous,
+    this.sortOrder = 0,
+    this.showOnHome = false,
+  });
   final String? previous;
   final int sortOrder;
+  final bool showOnHome;
 
   @override
   ConsumerState<_CategoryEditor> createState() => _CategoryEditorState();
@@ -212,6 +242,7 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
   late final name = TextEditingController(text: widget.previous);
   late final order = TextEditingController(text: '${widget.sortOrder}');
   bool saving = false;
+  late bool showOnHome = widget.showOnHome;
   String? error;
 
   @override
@@ -232,9 +263,11 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
         name.text,
         previous: widget.previous,
         sortOrder: int.tryParse(order.text) ?? 0,
+        showOnHome: showOnHome,
       );
       if (!mounted) return;
       ref.invalidate(recipeCategoryOrdersProvider);
+      ref.invalidate(recipeCategoryHomeDisplayProvider);
       ref.invalidate(recipesProvider);
       ref.invalidate(recipeProvider);
       Navigator.pop(context);
@@ -269,6 +302,14 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
                 decoration: const InputDecoration(labelText: '分类名称'),
                 validator: (value) =>
                     value == null || value.trim().isEmpty ? '请输入分类名称' : null,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('展示到首页'),
+                value: showOnHome,
+                onChanged: saving
+                    ? null
+                    : (value) => setState(() => showOnHome = value),
               ),
               const SizedBox(height: 12),
               TextFormField(

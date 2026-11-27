@@ -12,7 +12,10 @@ import 'package:noodles/providers/recipe_providers.dart';
 
 import 'recipes_test.dart' show RecipeStore;
 
-Future<void> pumpHome(WidgetTester tester) async {
+Future<void> pumpHome(
+  WidgetTester tester, {
+  bool showInventoryCategoryOnHome = false,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -41,8 +44,13 @@ Future<void> pumpHome(WidgetTester tester) async {
           ],
         ),
         inventoryCategoriesProvider.overrideWith(
-          (_) async => const [
-            InventoryCategory(id: 1, name: '食品', itemCount: 1),
+          (_) async => [
+            InventoryCategory(
+              id: 1,
+              name: '食品',
+              itemCount: 1,
+              showOnHome: showInventoryCategoryOnHome,
+            ),
             InventoryCategory(id: 2, name: '空分类'),
           ],
         ),
@@ -71,6 +79,18 @@ Future<void> selectCategory(
 }
 
 void main() {
+  testWidgets('inventory home categories filter items', (tester) async {
+    await pumpHome(tester, showInventoryCategoryOnHome: true);
+    await tester.tap(find.text('万物'));
+    await tester.pumpAndSettle();
+    final category = find.widgetWithText(ChoiceChip, '食品');
+    expect(category, findsOneWidget);
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    expect(find.text('筛选结果（1）'), findsOneWidget);
+    expect(find.text('番茄种子'), findsNothing);
+  });
+
   for (final isRecipe in [true, false]) {
     final settings = isRecipe ? '菜谱分类设置' : '万物分类设置';
     final category = isRecipe ? '面食' : '食品';

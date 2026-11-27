@@ -60,15 +60,24 @@ class RecipeImportService {
           for (final row in await tx.query('recipe_categories'))
             recipeCategoryKey(row['name'] as String): row['name'] as String,
         };
-        Future<String> category(String name, {int? order}) async {
+        Future<String> category(
+          String name, {
+          int? order,
+          bool? showOnHome,
+        }) async {
           if (name == '未分类') return name;
           final key = recipeCategoryKey(name);
           final existing = localCategories[key];
           if (existing != null) {
-            if (order != null) {
+            if (order != null || showOnHome != null) {
               await tx.update(
                 'recipe_categories',
-                {'sort_order': order},
+                {
+                  ...?(order == null ? null : {'sort_order': order}),
+                  ...?(showOnHome == null
+                      ? null
+                      : {'show_on_home': showOnHome ? 1 : 0}),
+                },
                 where: 'name = ?',
                 whereArgs: [existing],
               );
@@ -78,6 +87,7 @@ class RecipeImportService {
           await tx.insert('recipe_categories', {
             'name': name,
             'sort_order': order ?? 0,
+            'show_on_home': showOnHome == true ? 1 : 0,
           });
           return localCategories[key] = name;
         }
@@ -86,6 +96,7 @@ class RecipeImportService {
           await category(
             row['name'] as String,
             order: row['sort_order'] as int,
+            showOnHome: (row['show_on_home'] as int? ?? 0) == 1,
           );
           summary.categories++;
         }

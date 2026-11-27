@@ -122,6 +122,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('daily expense averages across the selected month', (
+    tester,
+  ) async {
+    await pump(tester, const AccountingPage());
+    final now = DateTime.now();
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final averageCents = (original.amountCents / daysInMonth).round();
+
+    expect(find.text('日均支出'), findsOneWidget);
+    expect(
+      find.text('¥${(averageCents / 100).toStringAsFixed(2)}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('daily expense is zero when there are no expenses', (
+    tester,
+  ) async {
+    database.rows.clear();
+    await pump(tester, const AccountingPage());
+
+    expect(find.text('日均支出'), findsOneWidget);
+    expect(find.text('¥0.00'), findsNWidgets(4));
+  });
+
   testWidgets('new expenses and incomes save the selected payment method', (
     tester,
   ) async {
@@ -165,7 +190,7 @@ void main() {
     'tap entry, edit all fields and refresh totals without duplicates',
     (tester) async {
       await pump(tester, const AccountingPage());
-      final entry = find.byType(Dismissible);
+      final entry = find.text('${database.rows[1]!['date']} · 午餐 · 餐饮');
       await tester.ensureVisible(entry);
       expect(
         find.text('${database.rows[1]!['date']} · 午餐 · 餐饮'),
@@ -220,8 +245,8 @@ void main() {
       expect(DateTime.parse(saved['date'] as String), newDate);
       expect(find.text('${saved['date']} · 报销到账 · 工资 · 支付宝'), findsOneWidget);
       expect(find.text('+¥56.78'), findsOneWidget);
-      expect(find.text('¥0.00'), findsOneWidget);
-      expect(find.text('¥56.78'), findsNWidgets(2));
+      expect(find.text('¥0.00'), findsNWidgets(2));
+      expect(find.text('¥56.78'), findsNWidgets(3));
       expect(tester.takeException(), isNull);
     },
   );
@@ -230,15 +255,16 @@ void main() {
     tester,
   ) async {
     await pump(tester, const AccountingPage());
-    await tester.ensureVisible(find.byType(Dismissible));
-    await tester.tap(find.byType(Dismissible));
+    final entry = find.text('${database.rows[1]!['date']} · 午餐 · 餐饮');
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '98.76');
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(database.rows[1]!['amount_cents'], 1234);
-    await tester.ensureVisible(find.byType(Dismissible));
-    await tester.tap(find.byType(Dismissible));
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '98.76');
     database.fail = true;

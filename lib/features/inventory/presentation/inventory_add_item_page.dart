@@ -411,7 +411,7 @@ class _InventoryAddItemPageState extends ConsumerState<InventoryAddItemPage> {
                       onTap: _chooseCategory,
                       decoration: _decoration(
                         '分类',
-                        hint: '未分类 · 点击选择',
+                        hint: widget.item == null ? '点击选择分类' : '未分类 · 点击选择',
                       ).copyWith(suffixIcon: const Icon(Icons.chevron_right)),
                     ),
                   ]),

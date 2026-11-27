@@ -12,7 +12,7 @@ class InventoryRepository {
   final Database db;
   static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute(
-      'CREATE TABLE inventory_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL, sort_order INTEGER NOT NULL)',
+      'CREATE TABLE inventory_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL, sort_order INTEGER NOT NULL, show_on_home INTEGER NOT NULL DEFAULT 0)',
     );
     await db.execute(
       'CREATE TABLE inventory_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, expiry_date TEXT NOT NULL, updated_at TEXT, category_id INTEGER, location TEXT NOT NULL, quantity TEXT NOT NULL, production_date TEXT, storage_duration TEXT NOT NULL, storage_unit TEXT NOT NULL, purchase_date TEXT, purchase_price TEXT NOT NULL, remark TEXT NOT NULL, image_paths TEXT NOT NULL, FOREIGN KEY(category_id) REFERENCES inventory_categories(id) ON DELETE SET NULL)',
@@ -114,6 +114,7 @@ class InventoryRepository {
       'name': name,
       'description': category.description.trim(),
       'sort_order': category.sortOrder,
+      'show_on_home': category.showOnHome ? 1 : 0,
     };
     if (category.id == null) {
       await db.insert('inventory_categories', values);

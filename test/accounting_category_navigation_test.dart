@@ -105,12 +105,16 @@ void main() {
       expect(find.byTooltip('记一笔'), findsOneWidget);
       expect(find.text('分类：${isExpense ? '支出' : '收入'} · 其他'), findsOneWidget);
       expect(find.text('收支明细（1）'), findsOneWidget);
-      expect(find.byType(Dismissible), findsOneWidget);
-      expect(find.byKey(ValueKey<int?>(isExpense ? 1 : 2)), findsOneWidget);
-      expect(find.text(isExpense ? '¥1.00' : '¥2.00'), findsNWidgets(2));
-      expect(find.text('¥0.00'), findsOneWidget);
+      expect(find.byType(Dismissible), findsNothing);
+      expect(
+        find.text(isExpense ? '¥1.00' : '¥2.00'),
+        findsNWidgets(isExpense ? 2 : 3),
+      );
+      expect(find.text('¥0.00'), findsNWidgets(isExpense ? 1 : 2));
 
-      await tester.tap(find.byTooltip(isExpense ? '清除分类筛选' : '清除筛选'));
+      final clearCategory = find.byTooltip(isExpense ? '清除分类筛选' : '清除筛选');
+      await tester.ensureVisible(clearCategory);
+      await tester.tap(clearCategory);
       await tester.pumpAndSettle();
       expect(find.byType(InputChip), findsNothing);
       expect(find.text('收支明细（4）'), findsOneWidget);
@@ -154,36 +158,41 @@ void main() {
           paymentMethod: payment,
         ),
     ]);
-    await tester.tap(find.text('分类'));
+    final incomeCategory = find.text('收入 · 其他');
+    await tester.drag(
+      find.byKey(const ValueKey('account-category-filters')),
+      const Offset(-300, 0),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('收入分类'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('其他'));
+    await tester.ensureVisible(incomeCategory);
+    await tester.tap(incomeCategory);
     await tester.pumpAndSettle();
     expect(find.text('分类：收入 · 其他'), findsOneWidget);
     expect(find.text('收支明细（2）'), findsOneWidget);
 
     Future<void> selectWeChat() async {
-      await tester.tap(find.text('支付方式'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(MenuItemButton, '微信'));
+      await tester.tap(find.widgetWithText(ChoiceChip, '微信'));
       await tester.pumpAndSettle();
     }
 
     await selectWeChat();
     expect(find.text('支付方式：微信'), findsOneWidget);
     expect(find.text('收支明细（1）'), findsOneWidget);
-    expect(find.text('¥2.00'), findsNWidgets(2));
-    expect(find.text('¥0.00'), findsOneWidget);
+    expect(find.text('¥2.00'), findsNWidgets(3));
+    expect(find.text('¥0.00'), findsNWidgets(2));
     expect(find.byKey(const ValueKey<int?>(2)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('清除支付方式筛选'));
+    final clearPayment = find.byTooltip('清除支付方式筛选');
+    await tester.ensureVisible(clearPayment);
+    await tester.tap(clearPayment);
     await tester.pumpAndSettle();
     expect(find.text('分类：收入 · 其他'), findsOneWidget);
     expect(find.text('收支明细（2）'), findsOneWidget);
 
     await selectWeChat();
-    await tester.tap(find.byTooltip('清除筛选'));
+    final clearFilters = find.byTooltip('清除筛选');
+    await tester.ensureVisible(clearFilters);
+    await tester.tap(clearFilters);
     await tester.pumpAndSettle();
     expect(find.byType(InputChip), findsNothing);
     expect(find.text('收支明细（4）'), findsOneWidget);
@@ -200,9 +209,12 @@ void main() {
     expect(find.text('分类：支出 · 其他'), findsOneWidget);
     expect(find.text('收支明细（0）'), findsOneWidget);
     expect(find.text('所选分类在此日期内还没有记录'), findsOneWidget);
-    await tester.tap(find.byTooltip('清除分类筛选'));
+    final clearCategory = find.byTooltip('清除分类筛选');
+    await tester.ensureVisible(clearCategory);
+    await tester.tap(clearCategory);
     await tester.pumpAndSettle();
     expect(find.text('还没有收支记录'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '记下第一笔'), findsOneWidget);
     expect(find.byType(InputChip), findsNothing);
     expect(tester.takeException(), isNull);
   });

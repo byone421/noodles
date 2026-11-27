@@ -191,6 +191,34 @@ class _InventoryHomePageState extends ConsumerState<InventoryHomePage>
               hintText: '搜索物品、分类、位置',
             ),
           ),
+          if (categories.any((category) => category.showOnHome)) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  ChoiceChip(
+                    label: const Text('全部'),
+                    selected: categoryId == null,
+                    onSelected: (_) => setState(() => selectedCategory = null),
+                  ),
+                  for (final category in categories.where(
+                    (category) => category.showOnHome,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: ChoiceChip(
+                        label: Text(category.name),
+                        selected: categoryId == category.id,
+                        onSelected: (_) =>
+                            setState(() => selectedCategory = category.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           ActiveFilterBar(
             filters: [
@@ -455,6 +483,12 @@ class _InventoryHomePageState extends ConsumerState<InventoryHomePage>
                     ? initial
                     : Image.file(
                         File(item.imagePaths.first),
+                        cacheWidth:
+                            (44 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        cacheHeight:
+                            (44 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                         width: 44,
                         height: 44,
                         fit: BoxFit.cover,

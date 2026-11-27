@@ -111,7 +111,11 @@ class InventoryTransferService {
           if (id != null) {
             await tx.update(
               'inventory_categories',
-              {'description': value.description, 'sort_order': value.sortOrder},
+              {
+                'description': value.description,
+                'sort_order': value.sortOrder,
+                'show_on_home': value.showOnHome ? 1 : 0,
+              },
               where: 'id = ?',
               whereArgs: [id],
             );

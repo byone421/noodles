@@ -32,6 +32,9 @@ class RecipeTransferData {
         if (name.trim().isEmpty ||
             name == '未分类' ||
             order < 0 ||
+            (row['show_on_home'] != null &&
+                row['show_on_home'] != 0 &&
+                row['show_on_home'] != 1) ||
             !names.add(recipeCategoryKey(name))) {
           throw const FormatException('菜谱分类名称或排序无效，或分类重复');
         }
@@ -52,7 +55,11 @@ class RecipeTransferData {
       final tables = <String, List<Map<String, Object?>>>{
         'recipe_categories': [
           for (final row in categories)
-            {'name': row['name'], 'sort_order': row['sort_order']},
+            {
+              'name': row['name'],
+              'sort_order': row['sort_order'],
+              'show_on_home': row['show_on_home'] ?? 0,
+            },
         ],
         'recipes': [for (final row in recipes) Recipe.fromMap(row).toMap()],
         'recipe_versions': [
