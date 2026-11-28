@@ -57,8 +57,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认完整恢复？'),
-        content: const Text('恢复会用备份替换本机的菜谱、万物、记账、分类和提醒设置。此操作无法撤销。'),
+        title: const Text('确认恢复？'),
+        content: const Text(
+          '恢复会替换本机的菜谱、万物、记账数据和分类。饭否计划会保留仍对应恢复后菜谱的本机计划，到期提醒设置会保留。此操作无法撤销。',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -90,7 +92,6 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
         ref.invalidate(recipeCategoriesProvider);
         ref.invalidate(inventoryItemsProvider);
         ref.invalidate(inventoryCategoriesProvider);
-        ref.invalidate(expirySettingsProvider);
         ref.invalidate(accountEntriesProvider);
         ref.invalidate(accountCategoriesProvider);
         return '恢复完成';
@@ -132,7 +133,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                   ),
                   SizedBox(height: 10),
                   Text(
-                    '包含菜谱、饭否使用的菜谱数据、万物、记账、分类、提醒设置和图片。备份数据为 JSON，图片按原格式单独保存。',
+                    '包含菜谱、万物、记账数据及其分类和相关图片。饭否用餐计划和到期提醒设置不纳入备份。恢复时，本机中仍对应菜谱的饭否计划会保留。备份数据为 JSON，图片按原格式单独保存。',
                     style: TextStyle(color: AppColors.muted, height: 1.7),
                   ),
                 ],

@@ -118,9 +118,8 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
         const SizedBox(height: 6),
         Text(
           '今天吃点什么？',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
         const Text('从拿手菜里，找一点新鲜感。', style: TextStyle(color: AppColors.muted)),
@@ -407,6 +406,8 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                 )
               : Column(
                   children: [
+                    _mealSection('breakfast', '早餐', '08:00', entries, all),
+                    const SizedBox(height: 10),
                     _mealSection('lunch', '午餐', '12:00', entries, all),
                     const SizedBox(height: 10),
                     _mealSection('dinner', '晚餐', '18:30', entries, all),
@@ -525,7 +526,11 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(entry.recipe.category),
+                subtitle: Text(
+                  entry.recipe.category,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 onTap: () => widget.onOpenRecipe(entry.recipe.id),
                 trailing: IconButton(
                   tooltip: '移除${entry.recipe.title}',
@@ -552,45 +557,29 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
         .where((entry) => entry.mealType == mealType)
         .map((entry) => entry.recipe.id)
         .toSet();
+    final mealTitle = switch (mealType) {
+      'breakfast' => '早餐',
+      'lunch' => '午餐',
+      _ => '晚餐',
+    };
     final recipe = await showModalBottomSheet<Recipe>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .7,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Text(
-                  '选择${mealType == 'lunch' ? '午餐' : '晚餐'}菜谱',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: all.length,
-                  itemBuilder: (context, index) {
-                    final recipe = all[index];
-                    final alreadyAdded = used.contains(recipe.id);
-                    return ListTile(
-                      title: Text(recipe.title),
-                      subtitle: Text(recipe.category),
-                      trailing: alreadyAdded
-                          ? const Icon(Icons.check, color: AppColors.primary)
-                          : const Icon(Icons.add),
-                      enabled: !alreadyAdded,
-                      onTap: alreadyAdded
-                          ? null
-                          : () => Navigator.pop(context, recipe),
-                    );
-                  },
-                ),
-              ),
-            ],
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          child: SizedBox(
+            height:
+                (MediaQuery.sizeOf(context).height -
+                    MediaQuery.viewInsetsOf(context).bottom) *
+                .7,
+            child: _MealRecipePicker(
+              mealTitle: mealTitle,
+              recipes: all,
+              usedIds: used,
+            ),
           ),
         ),
       ),
@@ -643,6 +632,11 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              title: const Text('早餐'),
+              subtitle: const Text('08:00'),
+              onTap: () => Navigator.pop(context, 'breakfast'),
+            ),
             ListTile(
               title: const Text('午餐'),
               subtitle: const Text('12:00'),
@@ -809,7 +803,7 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                   children: [
                     Text(
                       recipe.title,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 16,
@@ -819,6 +813,8 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                     const SizedBox(height: 4),
                     Text(
                       recipe.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.primary,
@@ -827,6 +823,8 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
                     const SizedBox(height: 4),
                     Text(
                       locked ? '已锁定 · 换一桌时保留' : '查看做法 →',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
@@ -880,6 +878,98 @@ class _FanfouPageState extends ConsumerState<FanfouPage> {
       ),
     ),
   );
+}
+
+class _MealRecipePicker extends StatefulWidget {
+  const _MealRecipePicker({
+    required this.mealTitle,
+    required this.recipes,
+    required this.usedIds,
+  });
+
+  final String mealTitle;
+  final List<Recipe> recipes;
+  final Set<String> usedIds;
+
+  @override
+  State<_MealRecipePicker> createState() => _MealRecipePickerState();
+}
+
+class _MealRecipePickerState extends State<_MealRecipePicker> {
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = search.text.trim().toLowerCase();
+    final recipes = widget.recipes.where((recipe) {
+      return recipe.title.toLowerCase().contains(query) ||
+          recipe.category.toLowerCase().contains(query);
+    }).toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+          child: Text(
+            '选择${widget.mealTitle}菜谱',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+          child: TextField(
+            key: const ValueKey('meal-recipe-search'),
+            controller: search,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: '搜索菜名或分类',
+            ),
+          ),
+        ),
+        Expanded(
+          child: recipes.isEmpty
+              ? const Center(
+                  child: Text(
+                    '没有找到匹配的菜谱',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: recipes.length,
+                  itemBuilder: (context, index) {
+                    final recipe = recipes[index];
+                    final alreadyAdded = widget.usedIds.contains(recipe.id);
+                    return ListTile(
+                      title: Text(
+                        recipe.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        recipe.category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: alreadyAdded
+                          ? const Icon(Icons.check, color: AppColors.primary)
+                          : const Icon(Icons.add),
+                      enabled: !alreadyAdded,
+                      onTap: alreadyAdded
+                          ? null
+                          : () => Navigator.pop(context, recipe),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 class _FanfouCategoryPicker extends StatefulWidget {

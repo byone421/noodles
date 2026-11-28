@@ -8,7 +8,7 @@ class AccountingRepository {
 
   static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute(
-      "CREATE TABLE account_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, type TEXT NOT NULL CHECK(type IN ('expense', 'income')), sort_order INTEGER NOT NULL DEFAULT 0, UNIQUE(name, type))",
+      "CREATE TABLE account_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, type TEXT NOT NULL CHECK(type IN ('expense', 'income')), sort_order INTEGER NOT NULL DEFAULT 0, show_on_home INTEGER NOT NULL DEFAULT 0, UNIQUE(name, type))",
     );
     await db.execute(
       "CREATE TABLE account_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL CHECK(type IN ('expense', 'income')), amount_cents INTEGER NOT NULL CHECK(amount_cents > 0), category_id INTEGER, date TEXT NOT NULL, note TEXT NOT NULL, payment_method TEXT, FOREIGN KEY(category_id) REFERENCES account_categories(id) ON DELETE SET NULL)",
@@ -30,6 +30,12 @@ class AccountingRepository {
     }
   }
 
+  static Future<void> addCategoryHomeDisplay(DatabaseExecutor db) async {
+    await db.execute(
+      'ALTER TABLE account_categories ADD COLUMN show_on_home INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+
   Future<List<AccountCategory>> listCategories(AccountType type) async =>
       (await db.query(
         'account_categories',
@@ -49,6 +55,7 @@ class AccountingRepository {
         'name': value,
         'type': category.type.name,
         'sort_order': category.sortOrder,
+        'show_on_home': category.showOnHome ? 1 : 0,
       };
       if (category.id == null) {
         await db.insert('account_categories', values);

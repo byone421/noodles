@@ -117,12 +117,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('add-future-meal')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(of: find.byType(ListTile), matching: find.text('早餐'))
+          .last,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('meal-recipe-search')),
+      '汤羹',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('蔬菜汤'), findsOneWidget);
+    expect(find.text('番茄面'), findsNothing);
+    await tester.tap(find.text('蔬菜汤'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planned-breakfast-c')), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey('add-plan-lunch')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('番茄面').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('planned-lunch-a')), findsOneWidget);
-    expect(find.text('本周已安排 1 道菜 · 6 天还空着'), findsOneWidget);
+    expect(find.text('本周已安排 2 道菜 · 6 天还空着'), findsOneWidget);
 
     await tester.tap(find.byTooltip('下一周'));
     await tester.pumpAndSettle();

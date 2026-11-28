@@ -142,6 +142,7 @@ class ProfilePage extends StatelessWidget {
                 endIndent: 16,
                 color: AppColors.border,
               ),
+              /* 暂时隐藏菜谱数据导入导出入口
               ListTile(
                 leading: const Icon(
                   Icons.download_outlined,
@@ -184,6 +185,8 @@ class ProfilePage extends StatelessWidget {
                 endIndent: 16,
                 color: AppColors.border,
               ),
+              */
+              /* 暂时隐藏万物数据导入导出入口
               ListTile(
                 leading: const Icon(
                   Icons.download_outlined,
@@ -224,6 +227,7 @@ class ProfilePage extends StatelessWidget {
                 endIndent: 16,
                 color: AppColors.border,
               ),
+              */
               ListTile(
                 leading: const Icon(
                   Icons.settings_backup_restore,

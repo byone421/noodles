@@ -12,8 +12,18 @@ import 'package:noodles/providers/inventory_providers.dart';
 import 'package:noodles/providers/recipe_providers.dart';
 
 const categories = [
-  AccountCategory(id: 1, name: '其他', type: AccountType.expense),
-  AccountCategory(id: 2, name: '其他', type: AccountType.income),
+  AccountCategory(
+    id: 1,
+    name: '其他',
+    type: AccountType.expense,
+    showOnHome: true,
+  ),
+  AccountCategory(
+    id: 2,
+    name: '其他',
+    type: AccountType.income,
+    showOnHome: true,
+  ),
   AccountCategory(id: 3, name: '交通', type: AccountType.expense),
 ];
 
@@ -159,6 +169,7 @@ void main() {
         ),
     ]);
     final incomeCategory = find.text('收入 · 其他');
+    expect(find.text('支出 · 交通'), findsNothing);
     await tester.drag(
       find.byKey(const ValueKey('account-category-filters')),
       const Offset(-300, 0),

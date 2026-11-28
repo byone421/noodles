@@ -17,7 +17,7 @@ class RecipeRepository {
     final dir = await getApplicationDocumentsDirectory();
     final database = await openDatabase(
       p.join(dir.path, 'food_log.db'),
-      version: 12,
+      version: 14,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await InventoryRepository.createTables(db);
@@ -59,6 +59,10 @@ class RecipeRepository {
           );
         }
         if (oldVersion < 12) await _createMealPlans(db);
+        if (oldVersion < 13) await _addBreakfastToMealPlans(db);
+        if (oldVersion >= 7 && oldVersion < 14) {
+          await AccountingRepository.addCategoryHomeDisplay(db);
+        }
       },
       onCreate: (db, _) async {
         await db.execute(
@@ -105,8 +109,19 @@ class RecipeRepository {
 
   static Future<void> _createMealPlans(DatabaseExecutor db) async {
     await db.execute(
-      'CREATE TABLE planned_meals (plan_date TEXT NOT NULL, meal_type TEXT NOT NULL CHECK(meal_type IN (\'lunch\', \'dinner\')), recipe_id TEXT NOT NULL, PRIMARY KEY(plan_date, meal_type, recipe_id), FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE)',
+      'CREATE TABLE planned_meals (plan_date TEXT NOT NULL, meal_type TEXT NOT NULL CHECK(meal_type IN (\'breakfast\', \'lunch\', \'dinner\')), recipe_id TEXT NOT NULL, PRIMARY KEY(plan_date, meal_type, recipe_id), FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE)',
     );
+  }
+
+  static Future<void> _addBreakfastToMealPlans(DatabaseExecutor db) async {
+    await db.execute(
+      'CREATE TABLE planned_meals_new (plan_date TEXT NOT NULL, meal_type TEXT NOT NULL CHECK(meal_type IN (\'breakfast\', \'lunch\', \'dinner\')), recipe_id TEXT NOT NULL, PRIMARY KEY(plan_date, meal_type, recipe_id), FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE)',
+    );
+    await db.execute(
+      'INSERT INTO planned_meals_new (plan_date, meal_type, recipe_id) SELECT plan_date, meal_type, recipe_id FROM planned_meals',
+    );
+    await db.execute('DROP TABLE planned_meals');
+    await db.execute('ALTER TABLE planned_meals_new RENAME TO planned_meals');
   }
 
   Future<List<MealPlanEntry>> listMealPlans(DateTime date) async {
@@ -632,10 +647,7 @@ class RecipeRepository {
         ..['title'] = '${recipe.title} 副本'
         ..['created_at'] = now.toIso8601String()
         ..['updated_at'] = now.toIso8601String();
-      await tx.insert(
-        'recipes',
-        recipeValues,
-      );
+      await tx.insert('recipes', recipeValues);
       for (final data in sourceData) {
         final source = data.version;
         final newVersionId = '${newId}_v${source.versionNumber}';

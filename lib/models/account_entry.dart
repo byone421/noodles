@@ -6,18 +6,21 @@ class AccountCategory {
     required this.name,
     required this.type,
     this.sortOrder = 0,
+    this.showOnHome = false,
   });
 
   final int? id;
   final String name;
   final AccountType type;
   final int sortOrder;
+  final bool showOnHome;
 
   factory AccountCategory.fromMap(Map<String, Object?> map) => AccountCategory(
     id: map['id'] as int?,
     name: map['name'] as String,
     type: map['type'] == 'income' ? AccountType.income : AccountType.expense,
     sortOrder: map['sort_order'] as int? ?? 0,
+    showOnHome: (map['show_on_home'] as int? ?? 0) == 1,
   );
 }
 

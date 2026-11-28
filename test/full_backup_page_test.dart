@@ -18,5 +18,6 @@ void main() {
 
     expect(find.text('备份到 SD 卡文件夹'), findsOneWidget);
     expect(find.text('从备份文件夹恢复'), findsOneWidget);
+    expect(find.textContaining('饭否用餐计划和到期提醒设置不纳入备份'), findsOneWidget);
   });
 }

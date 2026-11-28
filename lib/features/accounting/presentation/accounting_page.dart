@@ -194,7 +194,9 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                             onSelected: (_) =>
                                 setState(() => selectedCategory = null),
                           ),
-                          for (final item in categories)
+                          for (final item in categories.where(
+                            (item) => item.showOnHome,
+                          ))
                             Padding(
                               padding: const EdgeInsets.only(left: 8),
                               child: ChoiceChip(
@@ -496,7 +498,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
       key: ValueKey(entry.id),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.border),
       ),
@@ -527,6 +529,8 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                   children: [
                     Text(
                       entry.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
@@ -551,6 +555,8 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
               ),
               Text(
                 '${isExpense ? '-' : '+'}¥${_money(entry.amountCents)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w800, color: color),
               ),
               PopupMenuButton<String>(
@@ -779,6 +785,8 @@ class _AccountEntryPageState extends ConsumerState<AccountEntryPage> {
             DropdownButtonFormField<String>(
               initialValue: paymentMethod,
               decoration: const InputDecoration(labelText: '支付方式'),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: AppColors.text),
               hint: const Text('可选'),
               items: [
                 for (final method in _paymentMethods)

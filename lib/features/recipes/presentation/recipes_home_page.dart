@@ -70,8 +70,6 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
       ref.invalidate(recipesProvider);
       ref.invalidate(mealPlansProvider);
       ref.invalidate(mealPlanCountsProvider);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('菜谱已更新')));
     }
   }
 
@@ -117,8 +115,6 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
       ref.invalidate(statsProvider);
       ref.invalidate(mealPlansProvider);
       ref.invalidate(mealPlanCountsProvider);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('菜谱已删除')));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -140,8 +136,6 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
     );
     if (id != null && mounted) {
       _clearFilters();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('菜谱已创建')));
     }
   }
 
@@ -508,7 +502,7 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
   Widget _card(Recipe recipe) => Card(
     margin: const EdgeInsets.only(bottom: 12),
     elevation: 0,
-    color: Colors.white,
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(15),
       side: const BorderSide(color: AppColors.border),
@@ -547,7 +541,7 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                 children: [
                   Text(
                     recipe.title,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
@@ -557,6 +551,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                   const SizedBox(height: 3),
                   Text(
                     recipe.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontSize: 12,
@@ -565,7 +561,7 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                   if (recipe.description.isNotEmpty)
                     Text(
                       recipe.description,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.muted,
@@ -585,6 +581,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                               : ratings.reduce((a, b) => a > b ? a : b);
                           return Text(
                             '${versions.length} 个版本 · ${best == null ? '未评分' : '最佳 ${best.toStringAsFixed(1)} 分'} · ${DateFormat('MM-dd').format(recipe.updatedAt)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 11,
@@ -593,6 +591,8 @@ class _RecipesHomePageState extends ConsumerState<RecipesHomePage> {
                         },
                         orElse: () => Text(
                           DateFormat('MM-dd HH:mm').format(recipe.updatedAt),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,

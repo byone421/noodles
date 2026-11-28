@@ -525,6 +525,8 @@ class _InventoryHomePageState extends ConsumerState<InventoryHomePage>
                     const SizedBox(height: 4),
                     Text(
                       '到期 ${_date(item.expiryDate)}${item.quantity.isEmpty ? '' : ' · ${item.quantity}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 12,

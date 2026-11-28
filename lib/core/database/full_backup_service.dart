@@ -16,14 +16,12 @@ class FullBackupService {
   static const _tables = [
     'recipe_categories',
     'recipes',
-    'planned_meals',
     'recipe_versions',
     'ingredients',
     'cooking_steps',
     'finished_records',
     'inventory_categories',
     'inventory_items',
-    'inventory_settings',
     'account_categories',
     'account_entries',
   ];
@@ -227,6 +225,7 @@ class FullBackupService {
       }
 
       await db.transaction((tx) async {
+        final mealPlans = await tx.query('planned_meals');
         final legacyMap = await tx.rawQuery(
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'inventory_legacy_categories'",
         );
@@ -238,33 +237,35 @@ class FullBackupService {
           'finished_records',
           'ingredients',
           'cooking_steps',
-          'planned_meals',
           'recipe_versions',
           'inventory_items',
           'recipes',
           'account_categories',
           'inventory_categories',
           'recipe_categories',
-          'inventory_settings',
         ]) {
           await tx.delete(table);
         }
         for (final table in [
           'recipe_categories',
           'recipes',
-          'planned_meals',
           'recipe_versions',
           'ingredients',
           'cooking_steps',
           'finished_records',
           'inventory_categories',
-          'inventory_settings',
           'inventory_items',
           'account_categories',
           'account_entries',
         ]) {
           for (final row in tables[table]!) {
             await tx.insert(table, row);
+          }
+        }
+        final recipeIds = tables['recipes']!.map((row) => row['id']).toSet();
+        for (final plan in mealPlans) {
+          if (recipeIds.contains(plan['recipe_id'])) {
+            await tx.insert('planned_meals', plan);
           }
         }
       });

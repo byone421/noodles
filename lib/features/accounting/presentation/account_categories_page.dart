@@ -221,6 +221,7 @@ class _AccountCategoryEditorState
     text: '${widget.category?.sortOrder ?? 0}',
   );
   bool saving = false;
+  late bool showOnHome = widget.category?.showOnHome ?? false;
   String? error;
 
   @override
@@ -243,6 +244,7 @@ class _AccountCategoryEditorState
           name: name.text,
           type: widget.type,
           sortOrder: int.tryParse(order.text) ?? 0,
+          showOnHome: showOnHome,
         ),
       );
       if (!mounted) return;
@@ -277,6 +279,14 @@ class _AccountCategoryEditorState
               decoration: const InputDecoration(labelText: '分类名称'),
               validator: (value) =>
                   value == null || value.trim().isEmpty ? '请输入分类名称' : null,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('展示到首页'),
+              value: showOnHome,
+              onChanged: saving
+                  ? null
+                  : (value) => setState(() => showOnHome = value),
             ),
             const SizedBox(height: 12),
             TextFormField(
